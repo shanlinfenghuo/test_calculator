@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Calculator</title>
+  <title>Scientific Calculator</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -12,8 +12,9 @@
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      background: #1a1a2e;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
     }
 
     .calculator {
@@ -21,7 +22,36 @@
       border-radius: 16px;
       padding: 24px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-      width: 320px;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .title {
+      color: #fff;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .mode-toggle {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.3s;
+    }
+
+    .mode-toggle:hover {
+      background: #d63852;
     }
 
     .display {
@@ -52,17 +82,23 @@
 
     .buttons {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .buttons.basic {
+      grid-template-columns: repeat(4, 1fr);
     }
 
     button {
       border: none;
       border-radius: 12px;
-      padding: 20px;
-      font-size: 20px;
+      padding: 16px;
+      font-size: 16px;
       cursor: pointer;
       transition: transform 0.1s, opacity 0.1s;
+      font-weight: 500;
     }
 
     button:active {
@@ -91,6 +127,14 @@
 
     .btn-func:hover { background: #154080; }
 
+    .btn-sci {
+      background: #0f3460;
+      color: #00d4ff;
+      font-size: 14px;
+    }
+
+    .btn-sci:hover { background: #154080; }
+
     .btn-equals {
       background: #e94560;
       color: #fff;
@@ -102,15 +146,85 @@
     .btn-zero {
       grid-column: span 2;
     }
+
+    .scientific-panel {
+      display: none;
+      margin-bottom: 10px;
+    }
+
+    .scientific-panel.active {
+      display: block;
+    }
+
+    .mode-label {
+      color: #a0a0b0;
+      font-size: 12px;
+      margin-top: 10px;
+      text-align: right;
+    }
+
+    .angle-mode {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      justify-content: flex-end;
+    }
+
+    .angle-mode button {
+      padding: 6px 12px;
+      font-size: 12px;
+      background: #0f3460;
+      color: #e94560;
+      flex: 1;
+    }
+
+    .angle-mode button.active {
+      background: #e94560;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
   <div class="calculator">
+    <div class="header">
+      <div class="title">Calculator</div>
+      <button class="mode-toggle" onclick="toggleMode()">Scientific</button>
+    </div>
+
     <div class="display">
       <div class="expression" id="expression"></div>
       <div class="result" id="result">0</div>
     </div>
-    <div class="buttons">
+
+    <!-- Scientific Panel -->
+    <div class="scientific-panel" id="scientificPanel">
+      <div class="angle-mode">
+        <button class="angle-btn active" data-mode="deg" onclick="setAngleMode('deg')">DEG</button>
+        <button class="angle-btn" data-mode="rad" onclick="setAngleMode('rad')">RAD</button>
+      </div>
+      <div class="buttons">
+        <button class="btn-sci" onclick="appendFunction('sin')">sin</button>
+        <button class="btn-sci" onclick="appendFunction('cos')">cos</button>
+        <button class="btn-sci" onclick="appendFunction('tan')">tan</button>
+        <button class="btn-sci" onclick="appendFunction('log')">log</button>
+        <button class="btn-sci" onclick="appendFunction('ln')">ln</button>
+
+        <button class="btn-sci" onclick="appendFunction('asin')">asin</button>
+        <button class="btn-sci" onclick="appendFunction('acos')">acos</button>
+        <button class="btn-sci" onclick="appendFunction('atan')">atan</button>
+        <button class="btn-sci" onclick="appendFunction('sqrt')">√</button>
+        <button class="btn-sci" onclick="appendFunction('cbrt')">³√</button>
+
+        <button class="btn-sci" onclick="appendOperator('^')">x^y</button>
+        <button class="btn-sci" onclick="appendFunction('exp')">e^x</button>
+        <button class="btn-sci" onclick="appendFunction('fact')">n!</button>
+        <button class="btn-sci" onclick="appendPi()">π</button>
+        <button class="btn-sci" onclick="appendE()">e</button>
+      </div>
+    </div>
+
+    <!-- Basic Buttons -->
+    <div class="buttons basic" id="basicButtons">
       <button class="btn-func" onclick="clearAll()">AC</button>
       <button class="btn-func" onclick="toggleSign()">±</button>
       <button class="btn-func" onclick="appendOperator('%')">%</button>
@@ -135,6 +249,7 @@
       <button class="btn-num" onclick="appendDecimal()">.</button>
       <button class="btn-equals" onclick="calculate()">=</button>
     </div>
+    <div class="mode-label" id="modeLabel"></div>
   </div>
 
   <script>
@@ -142,9 +257,13 @@
     let previousInput = '';
     let operator = null;
     let shouldResetInput = false;
+    let angleMode = 'deg'; // 'deg' or 'rad'
+    let scientificMode = false;
 
     const expressionEl = document.getElementById('expression');
     const resultEl = document.getElementById('result');
+    const scientificPanel = document.getElementById('scientificPanel');
+    const modeLabel = document.getElementById('modeLabel');
 
     function updateDisplay() {
       resultEl.textContent = currentInput;
@@ -153,11 +272,39 @@
       } else {
         expressionEl.textContent = '';
       }
+      updateModeLabel();
+    }
+
+    function updateModeLabel() {
+      if (scientificMode && angleMode === 'rad') {
+        modeLabel.textContent = 'Radian mode';
+      } else if (scientificMode) {
+        modeLabel.textContent = 'Degree mode';
+      } else {
+        modeLabel.textContent = '';
+      }
     }
 
     function getOpSymbol(op) {
-      const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%' };
+      const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': '%', '^': '^' };
       return symbols[op] || op;
+    }
+
+    function toggleMode() {
+      scientificMode = !scientificMode;
+      scientificPanel.classList.toggle('active');
+      updateDisplay();
+    }
+
+    function setAngleMode(mode) {
+      angleMode = mode;
+      document.querySelectorAll('.angle-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.mode === mode) {
+          btn.classList.add('active');
+        }
+      });
+      updateDisplay();
     }
 
     function appendNumber(num) {
@@ -188,6 +335,100 @@
       operator = op;
       shouldResetInput = true;
       updateDisplay();
+    }
+
+    function appendFunction(func) {
+      const num = parseFloat(currentInput);
+      let result;
+
+      try {
+        switch (func) {
+          case 'sin':
+            result = Math.sin(angleMode === 'deg' ? num * Math.PI / 180 : num);
+            break;
+          case 'cos':
+            result = Math.cos(angleMode === 'deg' ? num * Math.PI / 180 : num);
+            break;
+          case 'tan':
+            result = Math.tan(angleMode === 'deg' ? num * Math.PI / 180 : num);
+            break;
+          case 'asin':
+            result = Math.asin(num);
+            result = angleMode === 'deg' ? result * 180 / Math.PI : result;
+            break;
+          case 'acos':
+            result = Math.acos(num);
+            result = angleMode === 'deg' ? result * 180 / Math.PI : result;
+            break;
+          case 'atan':
+            result = Math.atan(num);
+            result = angleMode === 'deg' ? result * 180 / Math.PI : result;
+            break;
+          case 'log':
+            result = Math.log10(num);
+            break;
+          case 'ln':
+            result = Math.log(num);
+            break;
+          case 'sqrt':
+            result = Math.sqrt(num);
+            break;
+          case 'cbrt':
+            result = Math.cbrt(num);
+            break;
+          case 'exp':
+            result = Math.exp(num);
+            break;
+          case 'fact':
+            result = factorial(Math.floor(num));
+            break;
+          default:
+            return;
+        }
+
+        if (!isFinite(result)) {
+          resultEl.textContent = 'Error';
+          currentInput = '0';
+        } else {
+          currentInput = String(Number.isInteger(result) ? result : parseFloat(result.toFixed(8)));
+          shouldResetInput = true;
+        }
+      } catch (e) {
+        resultEl.textContent = 'Error';
+        currentInput = '0';
+      }
+      updateDisplay();
+    }
+
+    function appendPi() {
+      if (shouldResetInput) {
+        currentInput = String(Math.PI);
+        shouldResetInput = false;
+      } else {
+        currentInput += String(Math.PI);
+      }
+      updateDisplay();
+    }
+
+    function appendE() {
+      if (shouldResetInput) {
+        currentInput = String(Math.E);
+        shouldResetInput = false;
+      } else {
+        currentInput += String(Math.E);
+      }
+      updateDisplay();
+    }
+
+    function factorial(n) {
+      if (n < 0) throw new Error('Factorial of negative number');
+      if (n === 0 || n === 1) return 1;
+      if (n > 170) throw new Error('Factorial too large');
+      let result = 1;
+      for (let i = 2; i <= n; i++) {
+        result *= i;
+      }
+      return result;
     }
 
     function toggleSign() {
@@ -222,10 +463,11 @@
           result = curr === 0 ? 'Error' : prev / curr;
           break;
         case '%': result = prev % curr; break;
+        case '^': result = Math.pow(prev, curr); break;
         default: return;
       }
 
-      if (result === 'Error') {
+      if (result === 'Error' || !isFinite(result)) {
         clearAll();
         expressionEl.textContent = '';
         resultEl.textContent = 'Error';
@@ -239,6 +481,7 @@
       updateDisplay();
     }
 
+    // Keyboard support
     document.addEventListener('keydown', (e) => {
       if (e.key >= '0' && e.key <= '9') appendNumber(e.key);
       else if (e.key === '.') appendDecimal();
@@ -247,6 +490,7 @@
       else if (e.key === '*') appendOperator('*');
       else if (e.key === '/') { e.preventDefault(); appendOperator('/'); }
       else if (e.key === '%') appendOperator('%');
+      else if (e.key === '^') appendOperator('^');
       else if (e.key === 'Enter' || e.key === '=') calculate();
       else if (e.key === 'Escape') clearAll();
       else if (e.key === 'Backspace') {
